@@ -1,4 +1,3 @@
-// src/features/alunos/components/aluno-form.tsx
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -6,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { alunoSchema, type AlunoSchemaValues } from '@/features/alunos/schemas/aluno.schema'
 import type { AlunoFormValues } from '@/features/alunos/types'
 
-// shadcn
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -45,21 +43,22 @@ export function AlunoForm({
   }, [initialValues, reset])
 
   return (
-        <form
-        className="space-y-4"
-        onSubmit={handleSubmit(async (values) =>
-            onSubmit({
-            ...values,
-            email: values.email ?? '',
-            cpf: values.cpf ?? '',
-            rg: values.rg ?? '',
-            telefone: values.telefone ?? '',
-            endereco: values.endereco ?? '',
-            dataNascimento: values.dataNascimento ?? '',
-            } as AlunoFormValues)
-        )}
-        >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <form
+      className="space-y-4"
+      onSubmit={handleSubmit(async (values) => {
+        await onSubmit({
+          nome: values.nome,
+          email: values.email ?? '',
+          cpf: values.cpf ?? '',
+          rg: values.rg ?? '',
+          telefone: values.telefone ?? '',
+          endereco: values.endereco ?? '',
+          dataNascimento: values.dataNascimento ?? '',
+          status: values.status,
+        })
+      })}
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="nome">Nome *</Label>
           <Input id="nome" {...register('nome')} />
@@ -113,8 +112,6 @@ export function AlunoForm({
           >
             <option value="ATIVO">ATIVO</option>
             <option value="INATIVO">INATIVO</option>
-            <option value="TRANCADO">TRANCADO</option>
-            <option value="FORMADO">FORMADO</option>
           </select>
           {errors.status && <p className="text-sm text-red-600">{errors.status.message}</p>}
         </div>

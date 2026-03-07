@@ -1,4 +1,3 @@
-// src/features/alunos/pages/alunos-page.tsx
 import { useMemo, useState } from 'react'
 import type { AxiosError } from 'axios'
 
@@ -10,18 +9,17 @@ import {
   useDeleteAluno,
   useUpdateAluno,
 } from '@/features/alunos/hooks/use-alunos'
-import type { AlunoEntity } from '@/features/alunos/types'
+import type { AlunoEntity, AlunoFormValues } from '@/features/alunos/types'
 
-// shadcn
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 
 type Mode = 'list' | 'create' | 'edit'
 
 function getApiErrorMessage(error: unknown, fallback: string) {
-  const e = error as AxiosError<{ message?: string }>
-  return e.response?.data?.message ?? fallback
+  const axiosError = error as AxiosError<{ message?: string }>
+  return axiosError.response?.data?.message ?? fallback
 }
 
 export function AlunosPage() {
@@ -29,14 +27,22 @@ export function AlunosPage() {
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [selectedAluno, setSelectedAluno] = useState<AlunoEntity | null>(null)
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error'
+    message: string
+  } | null>(null)
 
   const params = useMemo(
     () => ({
       page: 1,
       limit: 20,
       q: q.trim() || undefined,
-      status: statusFilter || undefined,
+      ativo:
+        statusFilter === 'ATIVO'
+          ? true
+          : statusFilter === 'INATIVO'
+            ? false
+            : undefined,
     }),
     [q, statusFilter]
   )
@@ -48,7 +54,6 @@ export function AlunosPage() {
 
   const listData = alunosQuery.data
   const rows = listData?.rawItems ?? []
-  const viewItems = listData?.items ?? []
 
   function openCreate() {
     setFeedback(null)
@@ -67,8 +72,9 @@ export function AlunosPage() {
     setSelectedAluno(null)
   }
 
-  async function handleCreate(values: any) {
+  async function handleCreate(values: AlunoFormValues) {
     setFeedback(null)
+
     try {
       await createMutation.mutateAsync(values)
       setFeedback({ type: 'success', message: 'Aluno criado com sucesso.' })
@@ -81,10 +87,11 @@ export function AlunosPage() {
     }
   }
 
-  async function handleUpdate(values: any) {
+  async function handleUpdate(values: AlunoFormValues) {
     if (!selectedAluno?.id) return
 
     setFeedback(null)
+
     try {
       await updateMutation.mutateAsync({ id: selectedAluno.id, values })
       setFeedback({ type: 'success', message: 'Aluno atualizado com sucesso.' })
@@ -101,9 +108,11 @@ export function AlunosPage() {
   async function handleDelete(aluno: AlunoEntity) {
     const nome = aluno.nome ?? aluno.pessoa?.nome ?? 'este aluno'
     const confirmed = window.confirm(`Deseja excluir ${nome}?`)
+
     if (!confirmed) return
 
     setFeedback(null)
+
     try {
       await deleteMutation.mutateAsync(aluno.id)
       setFeedback({ type: 'success', message: 'Aluno removido com sucesso.' })
@@ -125,9 +134,7 @@ export function AlunosPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold">Alunos</h1>
-        <p className="text-sm text-slate-600">
-          CRUD básico funcional integrado ao backend.
-        </p>
+        <p className="text-sm text-slate-600">CRUD de alunos integrado ao backend.</p>
       </div>
 
       {feedback && (
@@ -143,35 +150,37 @@ export function AlunosPage() {
         </div>
       )}
 
-      {/* Toolbar */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Filtros e ações</CardTitle>
         </CardHeader>
+
         <CardContent className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_220px_auto_auto] gap-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px_auto_auto]">
             <Input
-              placeholder="Buscar por nome..."
+              placeholder="Buscar por nome, CPF ou e-mail..."
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(event) => setQ(event.target.value)}
             />
 
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(event) => setStatusFilter(event.target.value)}
               className="h-10 rounded-md border border-input bg-background px-3 text-sm"
             >
               <option value="">Todos os status</option>
               <option value="ATIVO">ATIVO</option>
               <option value="INATIVO">INATIVO</option>
-              <option value="TRANCADO">TRANCADO</option>
-              <option value="FORMADO">FORMADO</option>
             </select>
 
-            <Button type="button" variant="outline" onClick={() => {
-              setQ('')
-              setStatusFilter('')
-            }}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setQ('')
+                setStatusFilter('')
+              }}
+            >
               Limpar
             </Button>
 
@@ -182,7 +191,6 @@ export function AlunosPage() {
         </CardContent>
       </Card>
 
-      {/* Formulário create/edit */}
       {mode !== 'list' && (
         <Card>
           <CardHeader>
@@ -190,6 +198,7 @@ export function AlunosPage() {
               {mode === 'create' ? 'Cadastrar aluno' : 'Editar aluno'}
             </CardTitle>
           </CardHeader>
+
           <CardContent>
             <AlunoForm
               mode={mode}
@@ -202,11 +211,11 @@ export function AlunosPage() {
         </Card>
       )}
 
-      {/* Tabela */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Lista de alunos</CardTitle>
         </CardHeader>
+
         <CardContent>
           {alunosQuery.isLoading ? (
             <p className="text-sm text-slate-600">Carregando alunos...</p>
@@ -214,20 +223,20 @@ export function AlunosPage() {
             <p className="text-sm text-red-600">Erro ao carregar alunos.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b bg-slate-50">
-                    <th className="text-left p-3">Nome</th>
-                    <th className="text-left p-3">E-mail</th>
-                    <th className="text-left p-3">CPF</th>
-                    <th className="text-left p-3">Telefone</th>
-                    <th className="text-left p-3">Status</th>
-                    <th className="text-right p-3">Ações</th>
+                    <th className="p-3 text-left">Nome</th>
+                    <th className="p-3 text-left">E-mail</th>
+                    <th className="p-3 text-left">CPF</th>
+                    <th className="p-3 text-left">Telefone</th>
+                    <th className="p-3 text-left">Status</th>
+                    <th className="p-3 text-right">Ações</th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {viewItems.length === 0 ? (
+                  {rows.length === 0 ? (
                     <tr>
                       <td className="p-3 text-slate-500" colSpan={6}>
                         Nenhum aluno encontrado.
@@ -238,8 +247,12 @@ export function AlunosPage() {
                       const nome = row.nome ?? row.pessoa?.nome ?? '-'
                       const email = row.email ?? row.pessoa?.email ?? '-'
                       const cpf = row.cpf ?? row.pessoa?.cpf ?? '-'
-                      const telefone = row.telefone ?? row.pessoa?.telefone ?? '-'
-                      const status = row.status ?? '-'
+                      const telefone =
+                        row.telefone ??
+                        row.pessoa?.telefones?.find((item) => item.principal)?.numero ??
+                        row.pessoa?.telefones?.[0]?.numero ??
+                        '-'
+                      const status = row.ativo === false ? 'INATIVO' : 'ATIVO'
 
                       return (
                         <tr key={row.id} className="border-b last:border-b-0">

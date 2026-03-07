@@ -1,18 +1,20 @@
-// src/features/alunos/hooks/use-alunos.ts
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
 import { client } from '@/lib/client'
 import type {
+  AlunoCreatePayload,
   AlunoEntity,
   AlunoFormValues,
   AlunoListItem,
-  AlunoUpsertPayload,
+  AlunoStatus,
+  AlunoUpdatePayload,
 } from '@/features/alunos/types'
 
 type ListParams = {
   page?: number
   limit?: number
   q?: string
-  status?: string
+  ativo?: boolean
 }
 
 type ListResponseMeta = {
@@ -28,25 +30,63 @@ type NormalizedList = {
   rawItems: AlunoEntity[]
 }
 
+type CreateTelefoneItem = AlunoCreatePayload['pessoa']['telefones'][number]
+type CreateEnderecoItem = AlunoCreatePayload['pessoa']['enderecos'][number]
+
 export const alunosKeys = {
   all: ['alunos'] as const,
   list: (params: ListParams) => ['alunos', 'list', params] as const,
   detail: (id: string) => ['alunos', 'detail', id] as const,
 }
 
+function emptyToNull(value: string | undefined): string | null {
+  const trimmed = (value ?? '').trim()
+  return trimmed ? trimmed : null
+}
+
+function extractPhone(entity: AlunoEntity) {
+  if (entity.telefone) {
+    return entity.telefone
+  }
+
+  const phone =
+    entity.pessoa?.telefones?.find((item) => item.principal) ?? entity.pessoa?.telefones?.[0]
+
+  if (!phone?.numero) {
+    return '-'
+  }
+
+  return [phone.ddd, phone.numero].filter(Boolean).join(' ')
+}
+
+function extractAddress(entity: AlunoEntity) {
+  if (entity.endereco) {
+    return entity.endereco
+  }
+
+  const address =
+    entity.pessoa?.enderecos?.find((item) => item.principal) ?? entity.pessoa?.enderecos?.[0]
+
+  return address?.logradouro ?? ''
+}
+
+function toStatus(entity: AlunoEntity): AlunoStatus {
+  return entity.ativo === false ? 'INATIVO' : 'ATIVO'
+}
+
 function toAlunoListItem(entity: AlunoEntity): AlunoListItem {
   const nome = entity.nome ?? entity.pessoa?.nome ?? '-'
   const email = entity.email ?? entity.pessoa?.email ?? '-'
   const cpf = entity.cpf ?? entity.pessoa?.cpf ?? '-'
-  const telefone = entity.telefone ?? entity.pessoa?.telefone ?? '-'
+  const telefone = extractPhone(entity)
 
   return {
     id: entity.id,
     nome,
-    email,
-    cpf,
+    email: email ?? '-',
+    cpf: cpf ?? '-',
     telefone,
-    status: entity.status ?? '-',
+    status: toStatus(entity),
   }
 }
 
@@ -60,7 +100,7 @@ function normalizeListResponse(data: unknown): NormalizedList {
   }
 
   const maybeObject = data as { items?: AlunoEntity[]; meta?: ListResponseMeta } | undefined
-  const rawItems = Array.isArray(maybeObject?.items) ? maybeObject!.items! : []
+  const rawItems = Array.isArray(maybeObject?.items) ? maybeObject.items : []
 
   return {
     rawItems,
@@ -69,30 +109,76 @@ function normalizeListResponse(data: unknown): NormalizedList {
   }
 }
 
-function normalizeAlunoDetail(data: any): AlunoEntity {
-  // Suporta resposta { data: {...} } ou direto {...}
-  return (data?.data ?? data) as AlunoEntity
+function normalizeAlunoDetail(data: unknown): AlunoEntity {
+  return ((data as any)?.data ?? data) as AlunoEntity
 }
 
-function emptyToNull(value: string | undefined): string | null {
-  const v = (value ?? '').trim()
-  return v === '' ? null : v
+function buildTelefones(values: AlunoFormValues): CreateTelefoneItem[] {
+  const numero = emptyToNull(values.telefone)
+
+  if (!numero) {
+    return []
+  }
+
+  return [
+    {
+      tipo: null,
+      ddd: null,
+      numero,
+      principal: true,
+      observacao: null,
+    },
+  ]
 }
 
-/**
- * Se seu backend /alunos esperar payload diferente (ex.: { pessoa: {...}, status }),
- * ajuste SOMENTE esta função.
- */
-export function buildAlunoPayload(values: AlunoFormValues): AlunoUpsertPayload {
+function buildEnderecos(values: AlunoFormValues): CreateEnderecoItem[] {
+  const logradouro = emptyToNull(values.endereco)
+
+  if (!logradouro) {
+    return []
+  }
+
+  return [
+    {
+      cep: null,
+      logradouro,
+      numero: null,
+      complemento: null,
+      bairro: null,
+      cidade: null,
+      uf: null,
+      principal: true,
+    },
+  ]
+}
+
+export function buildAlunoCreatePayload(values: AlunoFormValues): AlunoCreatePayload {
   return {
-    nome: values.nome.trim(),
-    email: emptyToNull(values.email),
-    cpf: emptyToNull(values.cpf),
-    rg: emptyToNull(values.rg),
-    telefone: emptyToNull(values.telefone),
-    endereco: emptyToNull(values.endereco),
-    dataNascimento: emptyToNull(values.dataNascimento),
-    status: values.status || 'ATIVO',
+    ativo: values.status === 'ATIVO',
+    pessoa: {
+      nome: values.nome.trim(),
+      cpf: emptyToNull(values.cpf),
+      rg: emptyToNull(values.rg),
+      dataNascimento: emptyToNull(values.dataNascimento),
+      email: emptyToNull(values.email),
+      telefones: buildTelefones(values),
+      enderecos: buildEnderecos(values),
+    },
+  }
+}
+
+export function buildAlunoUpdatePayload(values: AlunoFormValues): AlunoUpdatePayload {
+  return {
+    ativo: values.status === 'ATIVO',
+    pessoa: {
+      nome: values.nome.trim(),
+      cpf: emptyToNull(values.cpf),
+      rg: emptyToNull(values.rg),
+      dataNascimento: emptyToNull(values.dataNascimento),
+      email: emptyToNull(values.email),
+      telefones: buildTelefones(values),
+      enderecos: buildEnderecos(values),
+    },
   }
 }
 
@@ -117,12 +203,10 @@ export function alunoToFormValues(entity?: AlunoEntity | null): AlunoFormValues 
     email: source.email ?? '',
     cpf: source.cpf ?? '',
     rg: source.rg ?? '',
-    telefone: source.telefone ?? '',
-    endereco: source.endereco ?? '',
-    dataNascimento: source.dataNascimento
-      ? String(source.dataNascimento).slice(0, 10)
-      : '',
-    status: entity.status ?? 'ATIVO',
+    telefone: extractPhone(entity) === '-' ? '' : extractPhone(entity),
+    endereco: extractAddress(entity),
+    dataNascimento: source.dataNascimento ? String(source.dataNascimento).slice(0, 10) : '',
+    status: toStatus(entity),
   }
 }
 
@@ -152,7 +236,7 @@ export function useCreateAluno() {
 
   return useMutation({
     mutationFn: async (values: AlunoFormValues) => {
-      const payload = buildAlunoPayload(values)
+      const payload = buildAlunoCreatePayload(values)
       return client.alunos.create(payload)
     },
     onSuccess: () => {
@@ -166,8 +250,8 @@ export function useUpdateAluno() {
 
   return useMutation({
     mutationFn: async (args: { id: string; values: AlunoFormValues }) => {
-      const payload = buildAlunoPayload(args.values)
-      return client.alunos.update(args.id, payload)
+      const payload = buildAlunoUpdatePayload(args.values)
+      return client.alunos.patch(args.id, payload)
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: alunosKeys.all })

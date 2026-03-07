@@ -1,5 +1,10 @@
-// src/lib/client.ts
-import axios, { AxiosError, type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios'
+import axios, {
+  AxiosError,
+  type AxiosInstance,
+  type AxiosRequestConfig,
+  type AxiosResponse,
+} from 'axios'
+
 import { env } from '@/config/env'
 import { API_ROUTES } from '@/config/api-routes'
 import { readPersistedAuth } from '@/lib/auth-session'
@@ -46,8 +51,19 @@ export function setUnauthorizedHandler(handler: () => void) {
   unauthorizedHandler = handler
 }
 
+function normalizeBaseUrl(value: string | undefined) {
+  const raw = (value ?? '').trim()
+
+  if (!raw) {
+    return ''
+  }
+
+  const noTrailingSlash = raw.replace(/\/+$/, '')
+  return noTrailingSlash.replace(/\/api$/, '')
+}
+
 const api: AxiosInstance = axios.create({
-  baseURL: env.API_URL,
+  baseURL: normalizeBaseUrl(env.API_URL),
   timeout: env.API_TIMEOUT_MS,
   headers: {
     'Content-Type': 'application/json',
@@ -71,6 +87,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       unauthorizedHandler?.()
     }
+
     return Promise.reject(error)
   }
 )
@@ -84,19 +101,11 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
   return unwrap(response)
 }
 
-function normalizeLoginResponse(payload: any): LoginResult {
-  const root = payload?.data ?? payload
+function normalizeLoginResponse(payload: unknown): LoginResult {
+  const root = (payload as any)?.data ?? payload
 
-  const token =
-    root?.token ??
-    root?.accessToken ??
-    root?.jwt ??
-    null
-
-  const rawUser =
-    root?.user ??
-    root?.usuario ??
-    null
+  const token = root?.token ?? root?.accessToken ?? root?.jwt ?? null
+  const rawUser = root?.user ?? root?.usuario ?? null
 
   if (!token || typeof token !== 'string') {
     throw new Error('Token JWT não encontrado na resposta de login.')
@@ -105,8 +114,8 @@ function normalizeLoginResponse(payload: any): LoginResult {
   const user = rawUser
     ? {
         id: String(rawUser.id ?? rawUser.userId ?? rawUser.id_usuario ?? ''),
-        nome: rawUser.nome ?? rawUser.name ?? undefined,
-        email: rawUser.email ?? undefined,
+        nome: rawUser.nome ?? rawUser.pessoa?.nome ?? rawUser.name ?? undefined,
+        email: rawUser.email ?? rawUser.pessoa?.email ?? undefined,
         perfil: String(rawUser.perfil ?? rawUser.role ?? 'ALUNO'),
       }
     : null
@@ -177,6 +186,7 @@ export const client = {
         url: API_ROUTES.auth.login,
         data: payload,
       })
+
       return normalizeLoginResponse(data)
     },
 
