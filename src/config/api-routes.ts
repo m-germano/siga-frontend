@@ -1,22 +1,25 @@
-// src/config/api-routes.ts
+const API_PREFIX = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
+
+const withApi = (path: string) => `${API_PREFIX}${path.startsWith('/') ? path : `/${path}`}`
+
 export const API_ROUTES = {
   auth: {
-    login: '/auth/login',
-    me: '/auth/me', // opcional, se existir
+    login: withApi('/auth/login'),
+    me: withApi('/auth/me'),
   },
 
-  alunos: '/alunos',
-  cursos: '/cursos',
-  departamentos: '/departamentos',
-  disciplinas: '/disciplinas',
-  grades: '/grades',
-  matriculasCurso: '/matriculas-curso',
-  matriculasDisciplina: '/matriculas-disciplina',
-  ofertas: '/ofertas',
-  periodosLetivos: '/periodos-letivos',
-  pessoas: '/pessoas',
-  professores: '/professores',
-  salas: '/salas',
-  turmas: '/turmas',
-  usuarios: '/usuarios',
+  alunos: withApi('/alunos'),
+  cursos: withApi('/cursos'),
+  departamentos: withApi('/departamentos'),
+  disciplinas: withApi('/disciplinas'),
+  grades: withApi('/grades'),
+  matriculasCurso: withApi('/matriculas-curso'),
+  matriculasDisciplina: withApi('/matriculas-disciplina'),
+  ofertas: withApi('/ofertas'),
+  periodosLetivos: withApi('/periodos-letivos'),
+  pessoas: withApi('/pessoas'),
+  professores: withApi('/professores'),
+  salas: withApi('/salas'),
+  turmas: withApi('/turmas'),
+  usuarios: withApi('/usuarios'),
 } as const
